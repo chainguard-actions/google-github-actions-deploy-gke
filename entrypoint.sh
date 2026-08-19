@@ -1,4 +1,4 @@
-#!/bin/sh -l
+#!/bin/bash -l
 
 # Copyright 2024 Google LLC
 #
@@ -31,31 +31,26 @@ if [ -z "${image}" ] || [ -z "${app_name}" ] || [ -z "${location}" ] || [ -z "${
   exit 1
 fi
 
-# Build the argument list safely using positional parameters.
-# Each argument is individually quoted to prevent word-splitting and glob expansion.
-set -- gke-deploy run \
-  -i "${image}" \
-  -a "${app_name}" \
-  -l "${location}" \
-  -c "${cluster_name}" \
-  -p "${project_id}"
+# Build the command as an array so each argument stays a separate, properly
+# quoted word — preventing word-splitting and shell metacharacter injection.
+gke_deploy_command=(gke-deploy run -i "${image}" -a "${app_name}" -l "${location}" -c "${cluster_name}" -p "${project_id}")
 
-# Add namespace if the input is provided.
+# Add namespace if the input is apparent.
 if [ -n "${namespace}" ]; then
-  set -- "$@" -n "${namespace}"
+  gke_deploy_command+=(-n "${namespace}")
 fi
 
-# Add expose port if the input is provided.
+# Add expose port if the input is apparent.
 if [ -n "${expose_port}" ]; then
-  set -- "$@" -x "${expose_port}"
+  gke_deploy_command+=(-x "${expose_port}")
 fi
 
-# Add k8s manifests file(s) if the input is provided.
+# Add k8s manifests file(s) if the input is apparent.
 if [ -n "${k8s_manifests}" ]; then
-  set -- "$@" -f "${k8s_manifests}"
+  gke_deploy_command+=(-f "${k8s_manifests}")
 fi
 
 # Utilize Google APIs user agent for metrics with the following unique identifier:
 export GOOGLE_APIS_USER_AGENT="google-github-action:deploy-gke/${gha_version}"
 
-exec "$@"
+"${gke_deploy_command[@]}"
